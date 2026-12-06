@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// ENUMS (Listes de valeurs autorisées)
+// ==========================================
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProjectCategory {
+  ACADEMIC
+  PERSONAL
+  PROFESSIONAL
+  COLLABORATION
+  OTHER
+}
+
+enum ProjectStatus {
+  TO_PLAN
+  ON_HOLD
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum GoalCategory {
+  ACADEMIC
+  PROFESSIONAL
+  TECHNICAL
+  PERSONAL
+  FINANCIAL
+  OTHER
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+// ==========================================
+// MODÈLES (Tables PostgreSQL)
+// ==========================================
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  fullName     String
+  role         Role           @default(USER)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  projects      Project[]
+  tasks         Task[]
+  goals         Goal[]
+  weeklyReviews WeeklyReview[]
+}
+
+model Project {
+  id          String          @id @default(uuid())
+  title       String
+  description String?
+  category    ProjectCategory @default(PERSONAL)
+  status      ProjectStatus   @default(TO_PLAN)
+  priority    Priority        @default(MEDIUM)
+  progress    Int             @default(0) // 0 à 100
+  startDate   DateTime?
+  deadline    DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tasks       Task[]
+  doc         ProjectDoc?
+  devLogs     DevLogEntry[]
+}
+
+model ProjectDoc {
+  id             String   @id @default(uuid())
+  overview       String?  // Présentation, contexte, cahier des charges
+  architecture   String?  // Analyse, architecture, MCD/MLD, UML (Markdown)
+  readme         String?  // README structuré façon GitHub
+  releases       String?  // Réalisations et versions successives
+  githubUrl      String?
+  figmaUrl       String?
+  liveDemoUrl    String?
+  externalDocUrl String?
+  updatedAt      DateTime @updatedAt
+
+  projectId      String   @unique
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model DevLogEntry {
+  id        String   @id @default(uuid())
+  title     String
+  content   String   // Avancées, difficultés, solutions, décisions techniques
+  entryType String   @default("PROGRESS") // PROGRESS, ISSUE, DECISION, RELEASE
+  createdAt DateTime @default(now())
+
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  priority    Priority   @default(MEDIUM)
+  status      TaskStatus @default(TODO)
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  projectId   String?
+  project     Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+}
+
+model Goal {
+  id          String       @id @default(uuid())
+  title       String
+  description String?
+  category    GoalCategory @default(PERSONAL)
+  priority    Priority     @default(MEDIUM)
+  status      GoalStatus   @default(IN_PROGRESS)
+  progress    Int          @default(0)
+  startDate   DateTime?
+  targetDate  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  milestones  Milestone[]
+}
+
+model Milestone {
+  id          String    @id @default(uuid())
+  title       String
+  isCompleted Boolean   @default(false)
+  dueDate     DateTime?
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  goalId      String
+  goal        Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+}
+
+model WeeklyReview {
+  id             String   @id @default(uuid())
+  weekStartDate  DateTime // Lundi de la semaine concernée
+  difficulties   String?  // Difficultés rencontrées
+  lessonsLearned String?  // Leçons tirées
+  nextPriorities String?  // Priorités de la semaine suivante
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStartDate])
+}
